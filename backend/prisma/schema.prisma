@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique(map: "username") @db.VarChar(80)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
+
+  @@map("admins")
+}
+
+model Category {
+  id       Int        @id @default(autoincrement())
+  name     String     @unique(map: "name") @db.VarChar(120)
+  software Software[]
+
+  @@map("categories")
+}
+
+model Software {
+  id                Int       @id @default(autoincrement())
+  categoryId        Int?      @map("category_id")
+  name              String    @db.VarChar(160)
+  slug              String    @db.VarChar(190)
+  shortDescription  String?   @map("short_description") @db.Text
+  introduction      String?   @db.MediumText
+  installationGuide String?   @map("installation_guide") @db.MediumText
+  downloadUrl       String?   @map("download_url") @db.Text
+  youtubeUrl        String?   @map("youtube_url") @db.Text
+  logo              String?   @db.VarChar(255)
+  isPublished       Boolean   @default(true) @map("is_published")
+  createdAt         DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "software_ibfk_1")
+
+  @@index([categoryId], map: "category_id")
+  @@map("software")
+}
+
+model ServiceCategory {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique(map: "name") @db.VarChar(160)
+  services Service[]
+
+  @@map("service_categories")
+}
+
+model Service {
+  id          Int     @id @default(autoincrement())
+  categoryId  Int?    @map("category_id")
+  title       String  @db.VarChar(190)
+  description String? @db.Text
+  isPublished Boolean @default(true) @map("is_published")
+
+  category ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "services_ibfk_1")
+
+  @@index([categoryId], map: "category_id")
+  @@map("services")
+}
+
+model WebsiteSetting {
+  settingKey   String  @id @map("setting_key") @db.VarChar(120)
+  settingValue String? @map("setting_value") @db.Text
+
+  @@map("website_settings")
+}
+
+model Page {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(190)
+  slug        String   @unique(map: "slug") @db.VarChar(190)
+  content     String?  @db.MediumText
+  isPublished Boolean? @default(true) @map("is_published")
+
+  @@map("pages")
+}
+
+enum EnquiryStatus {
+  pending
+  completed
+}
+
+model Enquiry {
+  id              Int            @id @default(autoincrement())
+  name            String         @db.VarChar(120)
+  email           String         @db.VarChar(190)
+  phone           String?        @db.VarChar(40)
+  serviceRequired String?        @map("service_required") @db.VarChar(160)
+  message         String         @db.Text
+  status          EnquiryStatus? @default(pending)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(0)
+
+  @@map("enquiries")
+}
+
+model LoginAttempt {
+  id          Int      @id @default(autoincrement())
+  ipAddress   String   @map("ip_address") @db.VarChar(45)
+  attemptedAt DateTime @default(now()) @map("attempted_at") @db.DateTime(0)
+
+  @@index([ipAddress, attemptedAt], map: "ip_address")
+  @@map("login_attempts")
+}
