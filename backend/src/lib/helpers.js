@@ -14,6 +14,10 @@ export const SETTING_LABELS = {
   footer_text: 'Footer Text',
 };
 
+export function isValidObjectId(value) {
+  return typeof value === 'string' && /^[a-f\d]{24}$/i.test(value.trim());
+}
+
 export function field(body, key, fallback = '') {
   const val = body?.[key];
   if (val === undefined || val === null) return fallback;

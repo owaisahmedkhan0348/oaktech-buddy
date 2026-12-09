@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { field, getClientIp, verifyPasswordCompat } from '../lib/helpers.js';
+import {
+  field,
+  getClientIp,
+  isValidObjectId,
+  verifyPasswordCompat,
+} from '../lib/helpers.js';
 import {
   cookieOptions,
   requireAdmin,
@@ -31,7 +36,9 @@ router.post('/login', async (req, res, next) => {
     }
 
     const admin = username
-      ? await prisma.admin.findUnique({ where: { username } })
+      ? await prisma.admin.findFirst({
+          where: { username: { equals: username, mode: 'insensitive' } },
+        })
       : null;
 
     if (admin && (await verifyPasswordCompat(password, admin.passwordHash))) {
@@ -63,6 +70,9 @@ router.post('/logout', (_req, res) => {
 
 router.get('/me', requireAdmin, async (req, res, next) => {
   try {
+    if (!isValidObjectId(req.admin?.id)) {
+      return res.status(401).json({ error: 'Please sign in.' });
+    }
     const admin = await prisma.admin.findUnique({
       where: { id: req.admin.id },
       select: { id: true, username: true },

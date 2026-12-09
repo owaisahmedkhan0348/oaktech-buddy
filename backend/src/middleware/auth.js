@@ -36,8 +36,12 @@ export function requireAdmin(req, res, next) {
     if (!payload || payload.role !== 'admin') {
       return res.status(403).json({ error: 'Forbidden.' });
     }
+    const id = String(payload.sub || '').trim();
+    if (!id) {
+      return res.status(401).json({ error: 'Please sign in.' });
+    }
     req.admin = {
-      id: Number(payload.sub),
+      id,
       username: String(payload.username || 'Admin'),
     };
     return next();

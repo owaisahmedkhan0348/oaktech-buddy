@@ -1,6 +1,6 @@
 # OakTech Software Hub (Modernized Full-Stack Edition)
 
-Full migration of **OakTech Software Hub** from PHP/MySQL to a modern **React + Vite + Tailwind CSS + Node.js + Express + Prisma + MySQL** stack with **JWT authentication**, preserving all existing UI, colors, content, features, admin management workflows, and live MySQL records.
+Full migration of **OakTech Software Hub** to a modern **React + Vite + Tailwind CSS + Node.js + Express + Prisma + MongoDB** stack with **JWT authentication**, preserving all existing UI, colors, content, features, admin management workflows, and all live database records.
 
 ---
 
@@ -21,13 +21,17 @@ oaktech-software-hub-modern/
 │   ├── vercel.json             # SPA fallback routing for Vercel
 │   └── package.json
 ├── backend/                    # Node.js + Express REST API
+│   ├── migrations/             # Idempotent MongoDB data migrations & runner
+│   │   ├── 0001_init_collections.js
+│   │   ├── 0002_seed_existing_data.js
+│   │   ├── reset-admin.js      # Helper to reset admin password & rate limits
+│   │   └── run.js
 │   ├── prisma/
-│   │   ├── migrations/         # Prisma SQL migration (0001_init)
-│   │   ├── schema.prisma       # MySQL Prisma schema matching all 9 tables
+│   │   ├── schema.prisma       # MongoDB Prisma schema matching all collections
 │   │   └── seed.js             # Idempotent seed script (never overwrites data)
 │   ├── src/
 │   │   ├── config/env.js       # Environment config
-│   │   ├── lib/                # Prisma client & helpers (bcrypt $2y$ compat)
+│   │   ├── lib/                # Prisma client & helpers (ObjectId + bcrypt $2y$ compat)
 │   │   ├── middleware/         # JWT auth middleware & Multer logo uploads
 │   │   ├── routes/             # public.js, auth.js, admin.js
 │   │   ├── app.js              # Express app configuration
@@ -35,7 +39,7 @@ oaktech-software-hub-modern/
 │   ├── .env.example
 │   └── package.json
 ├── database/
-│   ├── oaktech_software_hub_live.sql      # Complete live MySQL export (all existing records)
+│   ├── oaktech_software_hub_live.sql      # Original live SQL backup reference
 │   └── oaktech_database_original.sql      # Original starter schema reference
 ├── uploads/                    # Uploaded software logos
 ├── .env.example
@@ -54,7 +58,7 @@ oaktech-software-hub-modern/
   - **About Us (`/about`)**, **Contact Us (`/contact`)**, **Download Guide (`/download-guide`)**, **Privacy Policy (`/privacy`)**, **Terms & Conditions (`/terms`)**.
   - **Floating WhatsApp Button** driven dynamically by Admin Website Settings.
 - **Admin Dashboard (`/admin/login` & `/admin/*`)**:
-  - Secure **JWT authentication** (supports both `Authorization: Bearer` and `httpOnly` cookie), IP-based rate limiting (`login_attempts` table, 5 tries / 15 min), and full compatibility with existing PHP `$2y$` bcrypt password hashes.
+  - Secure **JWT authentication** (supports both `Authorization: Bearer` and `httpOnly` cookie), IP-based rate limiting (`login_attempts` collection, 5 tries / 15 min), case-insensitive username lookup, and full compatibility with existing `$2y$`/`$2a$` bcrypt password hashes.
   - **Dashboard (`/admin`)**: Live counts for Software, IT Services, Categories, and Enquiries.
   - **Software Management (`/admin/software`)**: Create, edit, filter, publish/draft toggle, delete, and upload logos (`.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`, up to 2 MB).
   - **IT Services Management (`/admin/services`)**: Create, edit, categorize, publish/draft toggle, delete.
@@ -66,52 +70,40 @@ oaktech-software-hub-modern/
 ## Local Installation Guide
 
 ### Prerequisites
-- **Node.js** 18+ (verified with Node 26)
-- **MySQL 8 / MariaDB 10.4+** (e.g. XAMPP MySQL)
+- **Node.js** 18+
+- **MongoDB Atlas** cluster (or local MongoDB Community Server)
 
-### 1. Database Setup (Preserve Existing Data)
+### 1. Backend & MongoDB Migration Setup
 
-**Option A — Using your existing local XAMPP `oaktech_software_hub` database:**
-1. Start **MySQL** in XAMPP Control Panel.
-2. Verify `oaktech_software_hub` exists (all existing rows remain untouched).
-
-**Option B — Importing into a fresh MySQL database:**
-1. Create database `oaktech_software_hub` in phpMyAdmin or MySQL CLI:
-   ```sql
-   CREATE DATABASE IF NOT EXISTS oaktech_software_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
-2. Import `database/oaktech_software_hub_live.sql` (contains all 30 software entries with configured URLs, 61 services, categories, settings, and admin account).
-
-### 2. Backend Setup
-
-```bash
+```powershell
 cd backend
 cp .env.example .env
-# Edit backend/.env with your MySQL DATABASE_URL and strong JWT_SECRET
+# Edit backend/.env with your MongoDB DATABASE_URL (including database name) and JWT_SECRET
 npm install
 npx prisma generate
+npm run prisma:push
+npm run prisma:migrate
 ```
 
-If connecting to an **already populated** `oaktech_software_hub` database (Option A or imported dump), baseline the existing migration without modifying data:
-```bash
-npx prisma migrate resolve --applied 0001_init
-```
+What the migration commands do:
+- `npx prisma generate` generates Prisma Client for MongoDB.
+- `npm run prisma:push` creates collections and unique/secondary indexes in MongoDB.
+- `npm run prisma:migrate` runs `migrations/run.js`, importing all existing live records (1 admin, 5 categories, 6 service categories, 30 software entries, 61 IT services, and 10 website settings) and recording applied migrations in `_migrations`.
 
-If connecting to a **brand-new empty** database:
-```bash
-npx prisma migrate deploy
-npm run prisma:seed
+To reset the admin password anytime:
+```powershell
+npm run admin:reset -- YOUR_NEW_PASSWORD
 ```
 
 Start the backend server:
-```bash
+```powershell
 npm run dev
 ```
 The API will run at `http://localhost:5000`.
 
-### 3. Frontend Setup
+### 2. Frontend Setup
 
-```bash
+```powershell
 cd frontend
 cp .env.example .env
 npm install
@@ -125,22 +117,19 @@ Open `http://localhost:5173`.
 
 `DATABASE_URL` format in `backend/.env`:
 ```env
-# Local XAMPP (default root with blank password)
-DATABASE_URL="mysql://root:@localhost:3306/oaktech_software_hub"
+# MongoDB Atlas (include the database name before `?`)
+DATABASE_URL="mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/oaktech_software_hub?retryWrites=true&w=majority"
 
-# Local/Production MySQL with password
-DATABASE_URL="mysql://DB_USER:DB_PASSWORD@DB_HOST:3306/oaktech_software_hub"
-
-# Managed Cloud MySQL requiring SSL (e.g. Aiven / Railway / DigitalOcean)
-DATABASE_URL="mysql://DB_USER:DB_PASSWORD@DB_HOST:PORT/oaktech_software_hub?sslaccept=strict"
+# Local MongoDB
+DATABASE_URL="mongodb://127.0.0.1:27017/oaktech_software_hub"
 ```
 
 ---
 
 ## Online Deployment Guide
 
-### Step 1: Host MySQL Database
-Provision a managed MySQL database on **Railway**, **Aiven**, **Clever Cloud**, or **DigitalOcean Managed MySQL**, then import `database/oaktech_software_hub_live.sql` (or run `npx prisma migrate deploy && npm run prisma:seed`).
+### Step 1: Host MongoDB Database
+Create a MongoDB Atlas cluster, allow network access (`0.0.0.0/0` for cloud hosting), and copy your connection string with the database name included. Run `npx prisma generate`, `npm run prisma:push`, and `npm run prisma:migrate` once against your production `DATABASE_URL`.
 
 ### Step 2: Deploy Backend on Render or Railway
 1. Create a new **Web Service** pointing to the `backend/` root directory (or repo root with Root Directory = `backend`).
@@ -149,7 +138,7 @@ Provision a managed MySQL database on **Railway**, **Aiven**, **Clever Cloud**, 
 4. **Environment Variables**:
    - `PORT=5000` (or provider default)
    - `NODE_ENV=production`
-   - `DATABASE_URL=<your-hosted-mysql-connection-string>`
+   - `DATABASE_URL=<your-mongodb-atlas-connection-string>`
    - `JWT_SECRET=<strong-random-64-char-secret>`
    - `JWT_EXPIRES_IN=7d`
    - `CORS_ORIGIN=https://<your-frontend-domain>.vercel.app`

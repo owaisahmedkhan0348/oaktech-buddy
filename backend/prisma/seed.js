@@ -125,10 +125,16 @@ const servicesData = [
 ];
 
 const defaultSettings = [
+  ['business_email', ''],
+  ['facebook_url', ''],
+  ['footer_text', 'Software Resources & Professional IT Solutions'],
+  ['instagram_url', ''],
+  ['linkedin_url', ''],
+  ['office_address', ''],
   ['site_title', 'OakTech buddy'],
   ['tagline', 'Your Technology Partner – Software, Solutions & Digital Innovation.'],
-  ['footer_text', 'Software Resources & Professional IT Solutions'],
   ['whatsapp_number', '0348025445'],
+  ['youtube_url', ''],
 ];
 
 async function main() {

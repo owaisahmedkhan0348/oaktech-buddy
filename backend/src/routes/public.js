@@ -4,6 +4,7 @@ import {
   field,
   formatService,
   formatSoftware,
+  isValidObjectId,
   validUrlOrEmpty,
 } from '../lib/helpers.js';
 
@@ -22,7 +23,7 @@ async function getSettingsMap() {
 
 router.get('/health', async (_req, res, next) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await prisma.$runCommandRaw({ ping: 1 });
     res.json({ ok: true, database: 'connected' });
   } catch (err) {
     next(err);
@@ -110,11 +111,9 @@ router.get('/software', async (req, res, next) => {
 router.get('/software/:id', async (req, res, next) => {
   try {
     const rawId = String(req.params.id || '').trim();
-    const numericId = Number(rawId);
-    const where =
-      Number.isInteger(numericId) && numericId > 0
-        ? { id: numericId, isPublished: true }
-        : { slug: rawId, isPublished: true };
+    const where = isValidObjectId(rawId)
+      ? { id: rawId, isPublished: true }
+      : { slug: rawId, isPublished: true };
 
     const row = await prisma.software.findFirst({
       where,
@@ -133,8 +132,8 @@ router.get('/software/:id', async (req, res, next) => {
 
 router.get('/software/:id/download', async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
+    const id = String(req.params.id || '').trim();
+    if (!isValidObjectId(id)) {
       return res.status(404).json({ error: 'Software not found.' });
     }
 

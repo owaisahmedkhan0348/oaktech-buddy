@@ -8,6 +8,4 @@ export const prisma =
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   });
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.__oaktechPrisma = prisma;
-}
+globalForPrisma.__oaktechPrisma = prisma;

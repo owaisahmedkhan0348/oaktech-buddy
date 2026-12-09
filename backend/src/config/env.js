@@ -15,5 +15,8 @@ export const env = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
-  uploadDir: path.resolve(backendRoot, process.env.UPLOAD_DIR || '../uploads'),
+  uploadDir: process.env.VERCEL
+    ? path.resolve('/tmp', 'uploads')
+    : path.resolve(backendRoot, process.env.UPLOAD_DIR || '../uploads'),
+  isVercel: Boolean(process.env.VERCEL),
 };

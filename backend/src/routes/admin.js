@@ -9,6 +9,7 @@ import {
   formatEnquiry,
   formatService,
   formatSoftware,
+  isValidObjectId,
   parsePublishedFlag,
   SETTING_LABELS,
   slugify,
@@ -28,15 +29,30 @@ async function removeLocalUpload(logoPath) {
   await fs.unlink(fullPath).catch(() => {});
 }
 
+async function cleanupFailedUpload(file) {
+  if (file?.path) {
+    await fs.unlink(file.path).catch(() => {});
+  }
+}
+
+function resolveUploadedLogo(file) {
+  if (!file) return '';
+  if (file.buffer) {
+    const mime = file.mimetype || 'image/png';
+    return `data:${mime};base64,${file.buffer.toString('base64')}`;
+  }
+  return file.filename ? `uploads/${file.filename}` : '';
+}
+
 async function handleSaveSoftware(req, res, next, overrideId = null) {
   try {
     const body = req.body || {};
-    const id = overrideId ?? (Number(field(body, 'id')) || 0);
+    const id = overrideId ?? (field(body, 'id') || null);
     const name = field(body, 'name');
     const shortDescription =
       field(body, 'short_description') || field(body, 'shortDescription');
     const categoryIdRaw =
-      Number(field(body, 'category_id') || field(body, 'categoryId')) || 0;
+      field(body, 'category_id') || field(body, 'categoryId');
     const downloadUrl =
       field(body, 'download_url') || field(body, 'downloadUrl');
     const youtubeUrl = field(body, 'youtube_url') || field(body, 'youtubeUrl');
@@ -44,26 +60,30 @@ async function handleSaveSoftware(req, res, next, overrideId = null) {
     const installationGuide =
       field(body, 'installation_guide') || field(body, 'installationGuide');
 
+    if (id && !isValidObjectId(id)) {
+      await cleanupFailedUpload(req.file);
+      return res.status(400).json({ error: 'Invalid software ID.' });
+    }
     if (!name || !validUrlOrEmpty(downloadUrl) || !validUrlOrEmpty(youtubeUrl)) {
-      if (req.file) await fs.unlink(req.file.path).catch(() => {});
+      await cleanupFailedUpload(req.file);
       return res
         .status(400)
         .json({ error: 'Enter a name and valid http/https URLs.' });
     }
     if (name.length > 160) {
-      if (req.file) await fs.unlink(req.file.path).catch(() => {});
+      await cleanupFailedUpload(req.file);
       return res.status(400).json({ error: 'Software name is too long.' });
     }
 
-    const newLogo = req.file ? `uploads/${req.file.filename}` : '';
+    const newLogo = resolveUploadedLogo(req.file);
     const slug = slugify(name);
     const isPublished = parsePublishedFlag(body);
-    const categoryId = categoryIdRaw > 0 ? categoryIdRaw : null;
+    const categoryId = isValidObjectId(categoryIdRaw) ? categoryIdRaw : null;
 
-    if (id > 0) {
+    if (id) {
       const existing = await prisma.software.findUnique({ where: { id } });
       if (!existing) {
-        if (req.file) await fs.unlink(req.file.path).catch(() => {});
+        await cleanupFailedUpload(req.file);
         return res.status(404).json({ error: 'Software not found.' });
       }
       const updated = await prisma.software.update({
@@ -114,7 +134,7 @@ async function handleSaveSoftware(req, res, next, overrideId = null) {
       software: formatSoftware(created),
     });
   } catch (err) {
-    if (req.file) await fs.unlink(req.file.path).catch(() => {});
+    await cleanupFailedUpload(req.file);
     next(err);
   }
 }
@@ -166,8 +186,8 @@ router.post('/software', uploadLogo.single('logo'), (req, res, next) =>
 );
 
 router.put('/software/:id', uploadLogo.single('logo'), (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = String(req.params.id || '').trim();
+  if (!isValidObjectId(id)) {
     return res.status(400).json({ error: 'Invalid software ID.' });
   }
   return handleSaveSoftware(req, res, next, id);
@@ -175,8 +195,8 @@ router.put('/software/:id', uploadLogo.single('logo'), (req, res, next) => {
 
 router.delete('/software/:id', async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
+    const id = String(req.params.id || '').trim();
+    if (!isValidObjectId(id)) {
       return res.status(400).json({ error: 'Missing software.' });
     }
     const existing = await prisma.software.findUnique({ where: { id } });
@@ -216,12 +236,15 @@ router.get('/services', async (_req, res, next) => {
 async function handleSaveService(req, res, next, overrideId = null) {
   try {
     const body = req.body || {};
-    const id = overrideId ?? (Number(field(body, 'id')) || 0);
+    const id = overrideId ?? (field(body, 'id') || null);
     const title = field(body, 'title');
     const description = field(body, 'description');
     const categoryIdRaw =
-      Number(field(body, 'category_id') || field(body, 'categoryId')) || 0;
+      field(body, 'category_id') || field(body, 'categoryId');
 
+    if (id && !isValidObjectId(id)) {
+      return res.status(400).json({ error: 'Invalid service ID.' });
+    }
     if (!title) {
       return res.status(400).json({ error: 'Enter a service title.' });
     }
@@ -229,10 +252,10 @@ async function handleSaveService(req, res, next, overrideId = null) {
       return res.status(400).json({ error: 'Service title is too long.' });
     }
 
-    const categoryId = categoryIdRaw > 0 ? categoryIdRaw : null;
+    const categoryId = isValidObjectId(categoryIdRaw) ? categoryIdRaw : null;
     const isPublished = parsePublishedFlag(body);
 
-    if (id > 0) {
+    if (id) {
       const existing = await prisma.service.findUnique({ where: { id } });
       if (!existing) {
         return res.status(404).json({ error: 'Service not found.' });
@@ -268,8 +291,8 @@ router.post('/services', (req, res, next) =>
 );
 
 router.put('/services/:id', (req, res, next) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = String(req.params.id || '').trim();
+  if (!isValidObjectId(id)) {
     return res.status(400).json({ error: 'Invalid service ID.' });
   }
   return handleSaveService(req, res, next, id);
@@ -277,9 +300,13 @@ router.put('/services/:id', (req, res, next) => {
 
 router.delete('/services/:id', async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
+    const id = String(req.params.id || '').trim();
+    if (!isValidObjectId(id)) {
       return res.status(400).json({ error: 'Missing service.' });
+    }
+    const existing = await prisma.service.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Service not found.' });
     }
     await prisma.service.delete({ where: { id } });
     res.json({ ok: true, message: 'Service deleted.' });
@@ -301,13 +328,17 @@ router.get('/enquiries', async (_req, res, next) => {
 
 router.patch('/enquiries/:id', async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
+    const id = String(req.params.id || '').trim();
     const status = field(req.body, 'status', 'pending');
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!isValidObjectId(id)) {
       return res.status(400).json({ error: 'Missing enquiry.' });
     }
     if (status !== 'pending' && status !== 'completed') {
       return res.status(400).json({ error: 'Invalid status.' });
+    }
+    const existing = await prisma.enquiry.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Enquiry not found.' });
     }
     const updated = await prisma.enquiry.update({
       where: { id },
@@ -325,9 +356,13 @@ router.patch('/enquiries/:id', async (req, res, next) => {
 
 router.delete('/enquiries/:id', async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
+    const id = String(req.params.id || '').trim();
+    if (!isValidObjectId(id)) {
       return res.status(400).json({ error: 'Missing enquiry.' });
+    }
+    const existing = await prisma.enquiry.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Enquiry not found.' });
     }
     await prisma.enquiry.delete({ where: { id } });
     res.json({ ok: true, message: 'Enquiry deleted.' });
@@ -366,7 +401,7 @@ router.put('/settings', async (req, res, next) => {
         })
       );
     }
-    await prisma.$transaction(ops);
+    await Promise.all(ops);
     res.json({
       ok: true,
       message: 'Website settings saved.',
@@ -382,6 +417,9 @@ router.post('/password', async (req, res, next) => {
     const currentPassword = String(req.body?.currentPassword ?? '');
     const newPassword = String(req.body?.newPassword ?? '');
 
+    if (!isValidObjectId(req.admin?.id)) {
+      return res.status(401).json({ error: 'Please sign in.' });
+    }
     if (!currentPassword || newPassword.length < 6) {
       return res.status(400).json({
         error: 'Enter your current password and a new password (min 6 characters).',

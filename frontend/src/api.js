@@ -65,7 +65,7 @@ async function request(path, { method = 'GET', json, form, query } = {}) {
 
 export function mediaUrl(path) {
   if (!path) return '';
-  if (/^https?:\/\//i.test(path)) return path;
+  if (/^(https?:\/\/|data:image\/)/i.test(path)) return path;
   const clean = String(path).replace(/^\/+/, '');
   return API_BASE ? `${API_BASE}/${clean}` : `/${clean}`;
 }

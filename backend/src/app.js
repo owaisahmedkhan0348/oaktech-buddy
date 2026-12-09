@@ -8,6 +8,20 @@ import publicRoutes from './routes/public.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 
+const LOCAL_DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  const normalized = origin.replace(/\/+$/, '');
+  if (
+    env.corsOrigins.includes('*') ||
+    env.corsOrigins.some((allowed) => allowed.replace(/\/+$/, '') === normalized)
+  ) {
+    return true;
+  }
+  return env.nodeEnv !== 'production' && LOCAL_DEV_ORIGIN_RE.test(normalized);
+}
+
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
@@ -21,7 +35,7 @@ export function createApp() {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || env.corsOrigins.includes('*') || env.corsOrigins.includes(origin)) {
+        if (isAllowedOrigin(origin)) {
           callback(null, true);
           return;
         }
@@ -36,6 +50,10 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
 
   app.use('/uploads', express.static(env.uploadDir));
+
+  app.get('/', (_req, res) => {
+    res.json({ ok: true, service: 'OakTech Software Hub API' });
+  });
 
   app.use('/api', publicRoutes);
   app.use('/api/auth', authRoutes);

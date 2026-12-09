@@ -1,82 +1,91 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
+model Migration {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String   @unique
+  appliedAt DateTime @default(now()) @map("applied_at")
+
+  @@map("_migrations")
+}
+
 model Admin {
-  id           Int       @id @default(autoincrement())
-  username     String    @unique(map: "username") @db.VarChar(80)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime? @default(now()) @map("created_at")
 
   @@map("admins")
 }
 
 model Category {
-  id       Int        @id @default(autoincrement())
-  name     String     @unique(map: "name") @db.VarChar(120)
+  id       String     @id @default(auto()) @map("_id") @db.ObjectId
+  name     String     @unique
   software Software[]
 
   @@map("categories")
 }
 
 model Software {
-  id                Int       @id @default(autoincrement())
-  categoryId        Int?      @map("category_id")
-  name              String    @db.VarChar(160)
-  slug              String    @db.VarChar(190)
-  shortDescription  String?   @map("short_description") @db.Text
-  introduction      String?   @db.MediumText
-  installationGuide String?   @map("installation_guide") @db.MediumText
-  downloadUrl       String?   @map("download_url") @db.Text
-  youtubeUrl        String?   @map("youtube_url") @db.Text
-  logo              String?   @db.VarChar(255)
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  categoryId        String?   @map("category_id") @db.ObjectId
+  name              String
+  slug              String
+  shortDescription  String?   @map("short_description")
+  introduction      String?
+  installationGuide String?   @map("installation_guide")
+  downloadUrl       String?   @map("download_url")
+  youtubeUrl        String?   @map("youtube_url")
+  logo              String?
   isPublished       Boolean   @default(true) @map("is_published")
-  createdAt         DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
+  createdAt         DateTime? @default(now()) @map("created_at")
 
-  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "software_ibfk_1")
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
-  @@index([categoryId], map: "category_id")
+  @@index([categoryId])
   @@map("software")
 }
 
 model ServiceCategory {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique(map: "name") @db.VarChar(160)
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  name     String    @unique
   services Service[]
 
   @@map("service_categories")
 }
 
 model Service {
-  id          Int     @id @default(autoincrement())
-  categoryId  Int?    @map("category_id")
-  title       String  @db.VarChar(190)
-  description String? @db.Text
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  categoryId  String? @map("category_id") @db.ObjectId
+  title       String
+  description String?
   isPublished Boolean @default(true) @map("is_published")
 
-  category ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "services_ibfk_1")
+  category ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
-  @@index([categoryId], map: "category_id")
+  @@index([categoryId])
   @@map("services")
 }
 
 model WebsiteSetting {
-  settingKey   String  @id @map("setting_key") @db.VarChar(120)
-  settingValue String? @map("setting_value") @db.Text
+  settingKey   String  @id @map("_id")
+  settingValue String? @map("setting_value")
 
   @@map("website_settings")
 }
 
 model Page {
-  id          Int      @id @default(autoincrement())
-  title       String   @db.VarChar(190)
-  slug        String   @unique(map: "slug") @db.VarChar(190)
-  content     String?  @db.MediumText
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  slug        String   @unique
+  content     String?
   isPublished Boolean? @default(true) @map("is_published")
 
   @@map("pages")
@@ -88,23 +97,23 @@ enum EnquiryStatus {
 }
 
 model Enquiry {
-  id              Int            @id @default(autoincrement())
-  name            String         @db.VarChar(120)
-  email           String         @db.VarChar(190)
-  phone           String?        @db.VarChar(40)
-  serviceRequired String?        @map("service_required") @db.VarChar(160)
-  message         String         @db.Text
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  name            String
+  email           String
+  phone           String?
+  serviceRequired String?        @map("service_required")
+  message         String
   status          EnquiryStatus? @default(pending)
-  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(0)
+  createdAt       DateTime       @default(now()) @map("created_at")
 
   @@map("enquiries")
 }
 
 model LoginAttempt {
-  id          Int      @id @default(autoincrement())
-  ipAddress   String   @map("ip_address") @db.VarChar(45)
-  attemptedAt DateTime @default(now()) @map("attempted_at") @db.DateTime(0)
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  ipAddress   String   @map("ip_address")
+  attemptedAt DateTime @default(now()) @map("attempted_at")
 
-  @@index([ipAddress, attemptedAt], map: "ip_address")
+  @@index([ipAddress, attemptedAt])
   @@map("login_attempts")
 }

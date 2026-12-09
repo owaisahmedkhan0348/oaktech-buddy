@@ -3,17 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "OakTech Software Hub REST API (Express + Prisma + MySQL + JWT)",
+  "description": "OakTech Software Hub REST API (Express + Prisma + MongoDB + JWT)",
   "main": "src/server.js",
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "postinstall": "prisma generate",
+    "vercel-build": "prisma generate",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate deploy",
-    "prisma:seed": "node prisma/seed.js"
-  },
-  "prisma": {
-    "seed": "node prisma/seed.js"
+    "prisma:push": "prisma db push",
+    "prisma:migrate": "node migrations/run.js",
+    "prisma:seed": "node prisma/seed.js",
+    "admin:reset": "node migrations/reset-admin.js"
   },
   "dependencies": {
     "@prisma/client": "^6.6.0",

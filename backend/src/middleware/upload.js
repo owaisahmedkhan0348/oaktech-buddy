@@ -4,8 +4,6 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { env } from '../config/env.js';
 
-fs.mkdirSync(env.uploadDir, { recursive: true });
-
 const ALLOWED_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg']);
 const ALLOWED_MIME = new Set([
   'image/png',
@@ -14,7 +12,7 @@ const ALLOWED_MIME = new Set([
   'image/svg+xml',
 ]);
 
-const storage = multer.diskStorage({
+const diskStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     fs.mkdirSync(env.uploadDir, { recursive: true });
     cb(null, env.uploadDir);
@@ -25,6 +23,8 @@ const storage = multer.diskStorage({
     cb(null, `${crypto.randomBytes(8).toString('hex')}${safeExt}`);
   },
 });
+
+const storage = env.isVercel ? multer.memoryStorage() : diskStorage;
 
 export const uploadLogo = multer({
   storage,
